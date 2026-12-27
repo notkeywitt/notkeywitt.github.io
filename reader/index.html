@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-title" content="pdf to book">
+<title>pdf to book</title>
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="../k_favicon.png">
+<style>
+:root{--ink:#000000d9;--mid:#0009;--line:#0000002b;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:200 16px/1.6 Arial,Helvetica,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+main{max-width:620px;margin:0 auto;padding:6vh 22px 12vh}
+header{text-align:center;letter-spacing:2px}
+header a{font-size:13px;color:var(--mid);text-decoration:none}
+h1.t{font-size:26px;font-weight:200;margin:.4em 0 0}
+header p{margin:.2em 0 4vh;font-size:14px;color:var(--mid);letter-spacing:1px}
+[hidden]{display:none!important}
+.b{display:block;width:100%;min-height:52px;padding:13px;margin:0 0 12px;border:1px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:inherit;letter-spacing:2px;text-align:center;cursor:pointer}
+.b.on{background:#222;color:#fff}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=file]:focus-visible+.b,.b:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px}
+.two{display:flex;gap:12px}
+label.f{display:block;font-size:13px;color:var(--mid);letter-spacing:1px;margin-bottom:14px}
+label.f input{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 0;background:none}
+#msg{min-height:1.6em;text-align:center;font-size:14px;color:var(--mid)}
+progress{width:100%;height:4px}
+#view{border-top:1px solid var(--line);margin-top:3vh;padding-top:2vh;font:400 18px/1.55 Georgia,serif;overflow-wrap:break-word}
+#view h1,#view h2,#view h3,#view h4{font-size:1.15em;line-height:1.3}
+#view h1{font-size:1.4em}
+#view .small,#view .cap{font-size:.85em}
+#view img{max-width:100%}
+#view figure{margin:1em 0}
+</style>
+</head>
+<body>
+<main>
+  <header><a href="../index.html">keillor witt</a><h1 class="t">pdf to book</h1><p>stays on your phone, nothing is uploaded</p></header>
+  <input type="file" id="file" accept="application/pdf,.pdf"><label class="b on" id="pick" for="file">choose a pdf</label>
+  <progress id="bar" max="1" value="0" aria-label="Converting" hidden></progress>
+  <p id="msg" role="status"></p>
+  <section id="done" hidden>
+    <label class="f">title<input id="title" autocomplete="off"></label>
+    <label class="f">author<input id="author" autocomplete="off"></label>
+    <button class="b on" id="share">open in books</button>
+    <div class="two"><button class="b" id="epub">save epub</button><button class="b" id="md">save markdown</button></div>
+    <div id="view"></div>
+  </section>
+</main>
+<script type="module">
+import * as pdfjs from './vendor/pdf.min.mjs';
+import { extract, toEpub, toMarkdown, toHtml } from './convert.js';
+pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
+const $ = id => document.getElementById(id);
+let doc, urls = [];
+
+$('file').onchange = async () => {
+  const f = $('file').files[0]; if (!f) return;
+  $('done').hidden = true; $('bar').hidden = false; $('bar').value = 0; $('msg').textContent = 'converting…';
+  $('file').disabled = true;
+  let task;
+  try {
+    task = pdfjs.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false });
+    task.onPassword = (go, why) => { const p = prompt(why === 2 ? 'Wrong password. Try again:' : 'This PDF needs a password:'); go(p === null ? new Error('locked') : p); };
+    doc = await extract(await task.promise, f.name, v => { $('bar').value = v; });
+    show();
+  } catch (e) {
+    console.error(e);
+    $('msg').textContent = e.message === 'scan'
+      ? 'This PDF is a scan: pictures of pages with no text inside. It needs OCR first.'
+      : e.message === 'locked' ? 'This PDF is locked with a password.' : 'That file could not be converted. (' + e.message + ')';
+  } finally {
+    if (task) task.destroy();
+    $('bar').hidden = true; $('file').disabled = false; $('file').value = '';
+  }
+};
+
+function show() {
+  $('title').value = doc.title; $('author').value = doc.author;
+  $('msg').textContent = `${doc.pages} pages ready.` + (doc.empty ? ` ${doc.empty} without text ${doc.empty === 1 ? 'was' : 'were'} left out.` : '');
+  $('pick').textContent = 'choose another pdf'; $('pick').classList.remove('on');
+  urls.forEach(URL.revokeObjectURL); urls = [];
+  const src = b => { const u = URL.createObjectURL(new Blob([b.data], { type: 'image/jpeg' })); urls.push(u); return u; };
+  $('view').innerHTML = doc.blocks.slice(0, 60).map(b => toHtml(b, src)).join('') + (doc.blocks.length > 60 ? '<p><i>The preview ends here. The book has the rest.</i></p>' : '');
+  $('done').hidden = false;
+}
+
+function file(kind) {
+  doc.title = $('title').value.trim() || 'Untitled'; doc.author = $('author').value;
+  const name = doc.title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) + '.' + kind;
+  return kind === 'epub' ? new File([toEpub(doc)], name, { type: 'application/epub+zip' })
+    : new File([toMarkdown(doc)], name, { type: 'text/markdown' });
+}
+function save(f) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$('share').onclick = async () => {
+  const f = file('epub');
+  if (!navigator.canShare || !navigator.canShare({ files: [f] })) return save(f);
+  try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') save(f); }
+};
+$('epub').onclick = () => save(file('epub'));
+$('md').onclick = () => save(file('md'));
+</script>
+</body>
+</html>
