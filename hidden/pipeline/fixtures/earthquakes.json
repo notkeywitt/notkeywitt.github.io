@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","metadata":{"generated":1798403656000,"count":3},"features":[
+{"type":"Feature","properties":{"mag":5.12,"time":1798396735900,"type":"earthquake"},"geometry":{"type":"Point","coordinates":[-173.5618,-15.1021,10]},"id":"b"},
+{"type":"Feature","properties":{"mag":4.6,"time":1798390000000,"type":"explosion"},"geometry":{"type":"Point","coordinates":[1,2,0]},"id":"x"},
+{"type":"Feature","properties":{"mag":4.5,"time":1798300000123,"type":"earthquake"},"geometry":{"type":"Point","coordinates":[142.1234,38.5678,35.55]},"id":"a"}
+]}

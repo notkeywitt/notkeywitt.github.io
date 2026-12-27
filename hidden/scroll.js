@@ -12,9 +12,9 @@
 //   start() / stop()      the overlay became visible / fully hidden
 // The overlay never takes clicks, so the page's links keep working.
 
-const QUIET_PAGES = 5;
+const QUIET_PAGES = 10;
 const FADE_PAGES = 3;
-const PRELOAD_AT_PAGE = 3;
+const PRELOAD_AT_PAGE = 7;
 // One extra screen, because the last screenful of a page can't be scrolled past.
 const TRACK_PAGES = QUIET_PAGES + FADE_PAGES + 1;
 

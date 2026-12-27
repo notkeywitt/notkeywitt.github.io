@@ -1,0 +1,129 @@
+{
+	"schema": 1,
+	"datasets": [
+		{
+			"id": "superfund",
+			"title": "Superfund sites",
+			"file": "superfund.json",
+			"kind": "events",
+			"units": {
+				"time": "s",
+				"deleted": "s",
+				"lon": "deg",
+				"lat": "deg",
+				"status": "code",
+				"name": "text",
+				"city": "text",
+				"state": "text"
+			},
+			"source": {
+				"name": "U.S. Environmental Protection Agency",
+				"url": "https://www.epa.gov/superfund/superfund-national-priorities-list-npl",
+				"licence": "U.S. government data",
+				"attribution": "Superfund sites: U.S. Environmental Protection Agency"
+			},
+			"updated": "2026-12-27T21:51:42Z",
+			"coverage": {
+				"start": "1981-10-23T00:00:00Z",
+				"end": "2026-03-13T00:00:00Z"
+			},
+			"rows": 1840
+		},
+		{
+			"id": "county-income",
+			"title": "Median household income by county, 2025",
+			"file": "county-income.json",
+			"kind": "series",
+			"units": {
+				"time": "s",
+				"fips": "text",
+				"income": "USD"
+			},
+			"source": {
+				"name": "U.S. Census Bureau, SAIPE",
+				"url": "https://www.census.gov/programs-surveys/saipe.html",
+				"licence": "U.S. government data",
+				"attribution": "Median household income (2025): U.S. Census Bureau, Small Area Income and Poverty Estimates"
+			},
+			"updated": "2026-12-27T21:50:35Z",
+			"coverage": {
+				"start": "2025-01-01T00:00:00Z",
+				"end": "2025-01-01T00:00:00Z"
+			},
+			"rows": 3143
+		},
+		{
+			"id": "earthquakes",
+			"title": "Earthquakes, past 30 days",
+			"file": "earthquakes.json",
+			"kind": "events",
+			"units": {
+				"time": "s",
+				"lon": "deg",
+				"lat": "deg",
+				"depth": "km",
+				"mag": "magnitude"
+			},
+			"source": {
+				"name": "USGS Earthquake Hazards Program",
+				"url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php",
+				"licence": "U.S. public domain",
+				"attribution": "Earthquake data: U.S. Geological Survey and contributing networks"
+			},
+			"updated": "2026-12-27T21:50:35Z",
+			"coverage": {
+				"start": "2026-11-28T01:08:45Z",
+				"end": "2026-12-27T21:29:20Z"
+			},
+			"rows": 500
+		},
+		{
+			"id": "solar-wind",
+			"title": "Solar wind, past 7 days",
+			"file": "solar-wind.json",
+			"kind": "series",
+			"units": {
+				"time": "s",
+				"speed": "km/s",
+				"density": "protons/cm3",
+				"bt": "nT",
+				"bz": "nT"
+			},
+			"source": {
+				"name": "NOAA Space Weather Prediction Center",
+				"url": "https://www.swpc.noaa.gov/products/real-time-solar-wind",
+				"licence": "U.S. public domain",
+				"attribution": "Solar wind data: NOAA Space Weather Prediction Center (averaged)"
+			},
+			"updated": "2026-12-27T21:50:35Z",
+			"coverage": {
+				"start": "2026-12-20T21:50:00Z",
+				"end": "2026-12-27T21:30:00Z"
+			},
+			"rows": 1007
+		},
+		{
+			"id": "co2",
+			"title": "Atmospheric CO2 at Mauna Loa, since 1958",
+			"file": "co2.json",
+			"kind": "series",
+			"units": {
+				"time": "s",
+				"co2": "ppm",
+				"trend": "ppm"
+			},
+			"source": {
+				"name": "NOAA Global Monitoring Laboratory",
+				"url": "https://gml.noaa.gov/ccgg/trends/data.html",
+				"licence": "Freely available; NOAA asks for credit",
+				"attribution": "CO2 data: Xin Lan, NOAA Global Monitoring Laboratory, and Ralph Keeling, Scripps Institution of Oceanography"
+			},
+			"updated": "2026-12-27T20:37:26Z",
+			"coverage": {
+				"start": "1958-03-01T00:00:00Z",
+				"end": "2026-11-01T00:00:00Z"
+			},
+			"rows": 825
+		}
+	]
+}
