@@ -9,11 +9,12 @@ import { fileURLToPath } from 'node:url';
 import { SCHEMA_VERSION, buildDataset, fetchText, readDataset, serialize, writeIfChanged } from './lib.mjs';
 import superfund from './sources/superfund.mjs';
 import countyIncome from './sources/county-income.mjs';
+import cbrRates from './sources/cbr-rates.mjs';
 import earthquakes from './sources/earthquakes.mjs';
 import solarWind from './sources/solar-wind.mjs';
 import co2 from './sources/co2.mjs';
 
-export const SOURCES = [superfund, countyIncome, earthquakes, solarWind, co2];
+export const SOURCES = [superfund, countyIncome, cbrRates, earthquakes, solarWind, co2];
 export const DATA_DIR = fileURLToPath(new URL('../data/', import.meta.url));
 
 export async function refresh({
@@ -33,7 +34,7 @@ export async function refresh({
 		const previous = await readDataset(source, file);
 		let current = previous;
 		try {
-			const next = buildDataset(source, source.parse(await getText(source.url)), now);
+			const next = buildDataset(source, source.parse(await getSource(source, getText, now)), now);
 			// "updated" is when the content last changed, so it can't cause a change itself.
 			if (previous && serialize({ ...next, updated: previous.updated }) === serialize(previous)) {
 				log(`${source.id}: unchanged`);
@@ -52,6 +53,14 @@ export async function refresh({
 	const index = { schema: SCHEMA_VERSION, datasets };
 	await writeIfChanged(path.join(dataDir, 'index.json'), `${JSON.stringify(index, null, '\t')}\n`);
 	return { failed };
+}
+
+// Most sources are one file. One with urls(now) is several, handed to parse as a list.
+async function getSource(source, getText, now) {
+	if (!source.urls) return getText(source.url);
+	const texts = [];
+	for (const url of source.urls(now)) texts.push(await getText(url)); // one at a time, to be polite
+	return texts;
 }
 
 function indexEntry(doc, file) {

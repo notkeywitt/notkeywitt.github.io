@@ -9,6 +9,7 @@ import { buildDataset, checkDataset, serialize } from './lib.mjs';
 import { DATA_DIR, SOURCES, refresh } from './refresh.mjs';
 import superfund from './sources/superfund.mjs';
 import countyIncome from './sources/county-income.mjs';
+import cbrRates from './sources/cbr-rates.mjs';
 import { project } from '../projection.js';
 import co2 from './sources/co2.mjs';
 import earthquakes from './sources/earthquakes.mjs';
@@ -105,21 +106,38 @@ test('county income: skips totals and counties without an estimate', () => {
 	assert.throws(() => countyIncome.parse(line('01', '1', 'x')), /bad income/);
 });
 
-test('projection: keeps all 50 states on the map, and skips territories', () => {
+const rateFile = (id, ...days) => `<ValCurs ID="${id}">${days.map(([date, rate]) =>
+	`<Record Date="${date}" Id="${id}"><Nominal>100</Nominal><Value>1,0</Value><VunitRate>${rate}</VunitRate></Record>`).join('')}</ValCurs>`;
+
+test('cbr rates: joins one file per currency, and rejects gaps and swapped files', () => {
+	const ids = cbrRates.urls(Date.UTC(2026, 11, 27)).map(url => new URL(url).searchParams.get('VAL_NM_RQ'));
+	assert.match(cbrRates.urls(Date.UTC(2026, 11, 27))[0], /date_req1=27\/12\/2025&date_req2=28\/12\/2026/);
+	const files = ids.map(id => rateFile(id, ['25.12.2026', '82,0458'], ['26.12.2026', '0,585708']));
+	const rows = cbrRates.parse(files);
+	assert.deepEqual(rows.map(row => row.slice(0, 2)), [[Date.UTC(2026, 11, 25) / 1000, 82.0458], [Date.UTC(2026, 11, 26) / 1000, 0.585708]]);
+	assert.equal(rows[0].length, cbrRates.columns.length);
+	assert.throws(() => cbrRates.parse([...files.slice(0, -1), rateFile(ids.at(-1), ['25.12.2026', '1,5'])]), /different days/);
+	assert.throws(() => cbrRates.parse([files[1], files[0], ...files.slice(2)]), /expected/);
+	assert.throws(() => cbrRates.parse(files.slice(1)), /files/);
+});
+
+test('projection: keeps the contiguous states on the map, and skips everywhere else', () => {
 	assert.equal(project(-66.1, 18.4), null);
 	assert.equal(project(144.8, 13.5), null);
-	for (const [lon, lat] of [[-155.5, 19.6], [-149.9, 61.2], [-176.65, 51.88], [-80.1, 25.8], [-124.6, 48.3], [-67, 44.8]]) {
+	assert.equal(project(-149.9, 61.2), null);
+	assert.equal(project(-157.9, 21.3), null);
+	for (const [lon, lat] of [[-80.1, 25.8], [-124.6, 48.3], [-67, 44.8]]) {
 		const [x, y] = project(lon, lat);
 		assert.ok(x > 0 && x < 975 && y > 0 && y < 610, `${lon}, ${lat} -> ${x}, ${y}`);
 	}
 });
 
-test('every county with an income is on the map', async () => {
+test('every county on the map has an income', async () => {
 	const read = async name => JSON.parse(await readFile(path.join(DATA_DIR, name), 'utf8'));
 	const map = new Set((await read('us-counties.json')).counties.map(county => county[0]));
-	const rows = (await read('county-income.json')).rows;
-	assert.deepEqual(rows.filter(row => !map.has(row[1])), []);
-	assert.ok(map.size - rows.length <= 5);
+	const known = new Set((await read('county-income.json')).rows.map(row => row[1]));
+	assert.deepEqual([...map].filter(fips => !known.has(fips)), []);
+	assert.deepEqual([...known].filter(fips => !map.has(fips) && !/^(02|15)/.test(fips)), []);
 });
 
 const NOW = Date.UTC(2026, 0, 10);

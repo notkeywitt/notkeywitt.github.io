@@ -94,7 +94,7 @@ function encode(rings) {
 	}).filter(ring => ring.length >= 6);
 }
 
-const inStates = record => Number(record.STATEFP) <= 56;
+const inStates = record => Number(record.STATEFP) <= 56 && !['02', '15'].includes(record.STATEFP); // not Alaska or Hawaii
 const [counties, states] = await Promise.all([layer('county'), layer('state')]);
 const doc = {
 	width: WIDTH,
@@ -105,6 +105,6 @@ const doc = {
 		.map(c => [c.GEOID, c.NAMELSAD, c.STUSPS, encode(c.rings)]),
 	states: states.filter(inStates).map(s => encode(s.rings)),
 };
-if (doc.counties.length < 3100 || doc.states.length !== 51) throw new Error('unexpected number of counties or states');
+if (doc.counties.length < 3000 || doc.states.length !== 49) throw new Error('unexpected number of counties or states');
 await writeIfChanged(OUT, `${JSON.stringify(doc).replace('"counties":[', '"counties":[\n').replaceAll(']]],["', ']]],\n["')}\n`);
 console.log(`${doc.counties.length} counties, ${doc.states.length} states`);
