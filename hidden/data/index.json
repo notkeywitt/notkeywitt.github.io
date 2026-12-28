@@ -83,10 +83,10 @@
 				"licence": "Published by the Bank of Russia; credit the source",
 				"attribution": "Exchange rates: Bank of Russia"
 			},
-			"updated": "2026-12-27T22:37:26Z",
+			"updated": "2026-12-28T20:12:25Z",
 			"coverage": {
-				"start": "2025-12-27T00:00:00Z",
-				"end": "2026-12-26T00:00:00Z"
+				"start": "2025-12-30T00:00:00Z",
+				"end": "2026-12-29T00:00:00Z"
 			},
 			"rows": 247
 		},
@@ -108,12 +108,12 @@
 				"licence": "U.S. public domain",
 				"attribution": "Earthquake data: U.S. Geological Survey and contributing networks"
 			},
-			"updated": "2026-12-27T23:05:38Z",
+			"updated": "2026-12-28T20:12:25Z",
 			"coverage": {
-				"start": "2026-11-28T01:08:45Z",
-				"end": "2026-12-27T22:11:39Z"
+				"start": "2026-11-28T20:13:32Z",
+				"end": "2026-12-28T19:48:14Z"
 			},
-			"rows": 504
+			"rows": 503
 		},
 		{
 			"id": "solar-wind",
@@ -133,12 +133,12 @@
 				"licence": "U.S. public domain",
 				"attribution": "Solar wind data: NOAA Space Weather Prediction Center (averaged)"
 			},
-			"updated": "2026-12-27T23:05:38Z",
+			"updated": "2026-12-28T20:12:25Z",
 			"coverage": {
-				"start": "2026-12-20T23:10:00Z",
-				"end": "2026-12-27T22:50:00Z"
+				"start": "2026-12-21T20:10:00Z",
+				"end": "2026-12-28T19:50:00Z"
 			},
-			"rows": 1007
+			"rows": 996
 		},
 		{
 			"id": "co2",
