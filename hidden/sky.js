@@ -72,17 +72,21 @@ function compile(gl) {
 	return program;
 }
 
-export async function mount(container) {
+function makeCanvas() {
 	const canvas = document.createElement('canvas');
 	canvas.style.cssText = `position: absolute; inset: 0; width: 100%; height: 100%; opacity: ${OPACITY};`;
+	return canvas;
+}
+
+// Both renderers return { canvas, resize(width, height), draw(clock, resolved) }.
+
+function webglRenderer(image) {
+	const canvas = makeCanvas();
 	const gl = canvas.getContext('webgl', { alpha: false, antialias: false });
 	if (!gl) throw new Error('no WebGL');
 
-	const image = new Image();
-	image.src = new URL('./data/planck-cmb.jpg', import.meta.url);
-	await image.decode();
-
 	let at;
+	let grain = 1;
 	function setUp() {
 		const program = compile(gl);
 		gl.useProgram(program);
@@ -98,8 +102,125 @@ export async function mount(container) {
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		at = Object.fromEntries(['size', 'grain', 'seed', 'turn', 'time', 'resolved'].map(name => [name, gl.getUniformLocation(program, name)]));
 	}
+	function setSize() {
+		gl.viewport(0, 0, canvas.width, canvas.height);
+		gl.uniform2f(at.size, canvas.width, canvas.height);
+		gl.uniform1f(at.grain, grain);
+	}
 	setUp();
-	container.append(canvas);
+	canvas.addEventListener('webglcontextlost', event => event.preventDefault());
+	canvas.addEventListener('webglcontextrestored', () => { setUp(); setSize(); });
+
+	return {
+		canvas,
+		resize(width, height) {
+			// Static and soft blobs don't need more than this, and it keeps phones cool.
+			const ratio = Math.min(1.5, window.devicePixelRatio || 1);
+			canvas.width = Math.round(width * ratio);
+			canvas.height = Math.round(height * ratio);
+			grain = Math.max(1, Math.round(2 * ratio));
+			setSize();
+		},
+		draw(clock, resolved) {
+			gl.uniform1f(at.seed, (Math.floor(clock * STATIC_FPS) * 17.31) % 1000);
+			gl.uniform1f(at.turn, (clock * DEGREES_PER_SECOND * Math.PI / 180) % (2 * Math.PI));
+			gl.uniform1f(at.time, clock % 1000);
+			gl.uniform1f(at.resolved, resolved);
+			gl.drawArrays(gl.TRIANGLES, 0, 3);
+		},
+	};
+}
+
+// For browsers without WebGL: the same picture as the shader, minus the shimmer,
+// worked out on small canvases and scaled up.
+function plainRenderer(image) {
+	const canvas = makeCanvas();
+	const c = canvas.getContext('2d');
+	const small = () => document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+	const [source, sky, noise] = [small(), small(), small()];
+	const mapWidth = source.canvas.width = image.naturalWidth;
+	const mapHeight = source.canvas.height = image.naturalHeight;
+	source.drawImage(image, 0, 0);
+	const map = source.getImageData(0, 0, mapWidth, mapHeight).data;
+	const tone = level => 255 * (0.03 + 0.6 * Math.min(1, Math.max(0, level)));
+
+	let columns; // for each sky pixel, its place on the map before turning
+	let rows;
+	let skyPixels;
+	let noisePixels;
+	let lastStatic = -1;
+
+	return {
+		canvas,
+		resize(width, height) {
+			canvas.width = width;
+			canvas.height = height;
+			const w = sky.canvas.width = Math.ceil(width / 4);
+			const h = sky.canvas.height = Math.ceil(height / 4);
+			skyPixels = sky.createImageData(w, h);
+			skyPixels.data.fill(255);
+			noise.canvas.width = Math.ceil(width / 2);
+			noise.canvas.height = Math.ceil(height / 2);
+			noisePixels = noise.createImageData(noise.canvas.width, noise.canvas.height);
+			noisePixels.data.fill(255);
+			lastStatic = -1;
+			columns = new Float32Array(w * h);
+			rows = new Uint16Array(w * h);
+			for (let i = 0; i < w * h; i++) {
+				const x = ((i % w) + 0.5 - w / 2) / Math.max(w, h) * 1.3;
+				const y = (h / 2 - Math.floor(i / w) - 0.5) / Math.max(w, h) * 1.3;
+				const length = Math.hypot(x, y, 1);
+				const lat = Math.asin((y + 1) * Math.SQRT1_2 / length);
+				columns[i] = (0.5 + Math.atan2(x, (1 - y) * Math.SQRT1_2) / (2 * Math.PI)) * mapWidth;
+				rows[i] = Math.min(mapHeight - 1, (0.5 - lat / Math.PI) * mapHeight);
+			}
+		},
+		draw(clock, resolved) {
+			if (resolved > 0) {
+				const turn = (clock * DEGREES_PER_SECOND / 360 % 1) * mapWidth;
+				const { data } = skyPixels;
+				for (let i = 0; i < columns.length; i++) {
+					// Blend neighbouring columns so the slow turn is smooth.
+					const column = columns[i] + turn;
+					const left = Math.floor(column);
+					const part = column - left;
+					const row = rows[i] * mapWidth;
+					const warmth = (map[(row + left % mapWidth) * 4] * (1 - part) + map[(row + (left + 1) % mapWidth) * 4] * part) / 255;
+					data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = tone((warmth - 0.5) * 1.6 + 0.4);
+				}
+				sky.putImageData(skyPixels, 0, 0);
+				c.globalAlpha = 1;
+				c.imageSmoothingEnabled = true;
+				c.imageSmoothingQuality = 'high';
+				c.drawImage(sky.canvas, 0, 0, canvas.width, canvas.height);
+			}
+			const tick = Math.floor(clock * STATIC_FPS);
+			if (tick !== lastStatic) {
+				lastStatic = tick;
+				const { data } = noisePixels;
+				for (let i = 0; i < data.length; i += 4) data[i] = data[i + 1] = data[i + 2] = tone(Math.random());
+				noise.putImageData(noisePixels, 0, 0);
+			}
+			c.globalAlpha = 1 - 0.92 * resolved; // a little grain always stays
+			c.imageSmoothingEnabled = false;
+			c.drawImage(noise.canvas, 0, 0, noise.canvas.width * 2, noise.canvas.height * 2);
+		},
+	};
+}
+
+export async function mount(container) {
+	const image = new Image();
+	image.src = new URL('./data/planck-cmb.jpg', import.meta.url);
+	await image.decode();
+
+	let renderer;
+	try {
+		renderer = webglRenderer(image);
+	} catch (error) {
+		console.info('drawing the sky without WebGL:', error.message);
+		renderer = plainRenderer(image);
+	}
+	container.append(renderer.canvas);
 
 	const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	let running = false;
@@ -108,34 +229,18 @@ export async function mount(container) {
 	let lastFrame = 0;
 
 	function layout() {
-		// Static and soft blobs don't need more than this, and it keeps phones cool.
-		const ratio = Math.min(1.5, window.devicePixelRatio || 1);
-		canvas.width = Math.round(container.clientWidth * ratio);
-		canvas.height = Math.round(container.clientHeight * ratio);
-		gl.viewport(0, 0, canvas.width, canvas.height);
-		gl.uniform2f(at.size, canvas.width, canvas.height);
-		gl.uniform1f(at.grain, Math.max(1, Math.round(2 * ratio)));
-		draw();
-	}
-
-	function draw() {
-		gl.uniform1f(at.seed, (Math.floor(clock * STATIC_FPS) * 17.31) % 1000);
-		gl.uniform1f(at.turn, (clock * DEGREES_PER_SECOND * Math.PI / 180) % (2 * Math.PI));
-		gl.uniform1f(at.time, clock % 1000);
-		gl.uniform1f(at.resolved, resolved);
-		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		renderer.resize(container.clientWidth, container.clientHeight);
+		renderer.draw(clock, resolved);
 	}
 
 	function frame(now) {
 		if (!running) return;
 		clock += Math.min(0.1, Math.max(0, now - lastFrame) / 1000);
 		lastFrame = now;
-		draw();
+		renderer.draw(clock, resolved);
 		requestAnimationFrame(frame);
 	}
 
-	canvas.addEventListener('webglcontextlost', event => event.preventDefault());
-	canvas.addEventListener('webglcontextrestored', () => { setUp(); layout(); });
 	window.addEventListener('resize', layout);
 	layout();
 
@@ -143,7 +248,7 @@ export async function mount(container) {
 		setDepth(screens) {
 			const t = Math.min(1, Math.max(0, (screens - RESOLVE_FROM) / (RESOLVE_TO - RESOLVE_FROM)));
 			resolved = t * t * (3 - 2 * t);
-			if (!running) draw();
+			if (!running) renderer.draw(clock, resolved);
 		},
 		start() {
 			if (reducedMotion.matches || running) return; // a still image; scrolling redraws it
