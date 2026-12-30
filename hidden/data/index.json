@@ -83,12 +83,12 @@
 				"licence": "Published by the Bank of Russia; credit the source",
 				"attribution": "Exchange rates: Bank of Russia"
 			},
-			"updated": "2026-12-29T17:26:15Z",
+			"updated": "2026-12-30T20:01:18Z",
 			"coverage": {
 				"start": "2025-12-30T00:00:00Z",
-				"end": "2026-12-30T00:00:00Z"
+				"end": "2026-12-31T00:00:00Z"
 			},
-			"rows": 248
+			"rows": 249
 		},
 		{
 			"id": "earthquakes",
@@ -108,12 +108,12 @@
 				"licence": "U.S. public domain",
 				"attribution": "Earthquake data: U.S. Geological Survey and contributing networks"
 			},
-			"updated": "2026-12-29T17:26:15Z",
+			"updated": "2026-12-30T20:01:18Z",
 			"coverage": {
-				"start": "2026-11-29T19:32:42Z",
-				"end": "2026-12-29T17:01:53Z"
+				"start": "2026-11-30T20:07:32Z",
+				"end": "2026-12-30T18:23:02Z"
 			},
-			"rows": 496
+			"rows": 461
 		},
 		{
 			"id": "solar-wind",
@@ -133,10 +133,10 @@
 				"licence": "U.S. public domain",
 				"attribution": "Solar wind data: NOAA Space Weather Prediction Center (averaged)"
 			},
-			"updated": "2026-12-29T17:26:15Z",
+			"updated": "2026-12-30T20:01:18Z",
 			"coverage": {
-				"start": "2026-12-22T17:30:00Z",
-				"end": "2026-12-29T17:10:00Z"
+				"start": "2026-12-23T20:00:00Z",
+				"end": "2026-12-30T19:40:00Z"
 			},
 			"rows": 996
 		},
