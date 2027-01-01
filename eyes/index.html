@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Hide a word, a drawing or a picture inside a pattern: a magic eye maker that runs in the browser.">
+<meta name="apple-mobile-web-app-title" content="eyes">
+<title>eyes</title>
+<link rel="icon" href="../favicon.png">
+<link rel="apple-touch-icon" href="../k_favicon.png">
+<style>
+:root{--ink:#000000d9;--mid:#0009;--line:#0000002b;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:200 16px/1.6 Arial,Helvetica,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+main{max-width:1360px;margin:0 auto;padding:4vh 22px 10vh}
+header{text-align:center;letter-spacing:2px}
+header a{font-size:13px;color:var(--mid);text-decoration:none}
+h1{font-size:26px;font-weight:200;margin:.4em 0 0}
+header p{margin:.2em 0 3vh;font-size:14px;color:var(--mid);letter-spacing:1px}
+[hidden]{display:none!important}
+.look{position:sticky;top:0;z-index:1;background:#fff;margin:0 -22px;padding:0 0 10px}
+.dots{position:relative;height:30px}
+.dots i{position:absolute;top:9px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#000}
+#out{display:block;width:100%;aspect-ratio:3/2}
+.how{margin:14px 0 0;font-size:14px;color:var(--mid);max-width:64ch}
+h2{font-size:18px;font-weight:200;letter-spacing:2px;text-align:center;margin:4vh 0 14px}
+fieldset{border:0;margin:0 0 14px;padding:0;display:flex}
+legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.b,.pick span{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;padding:8px;border:1px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);font:inherit;letter-spacing:1px;text-align:center;cursor:pointer}
+.b.on,.b[aria-pressed=true],.pick input:checked+span{background:#222;color:#fff}
+.b:disabled{opacity:.35;cursor:default}
+.pick{flex:1;position:relative}
+.pick+.pick span{border-left:0}
+.pick input,input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.pick input:focus-visible+span,input[type=file]:focus-visible+.b,.b:focus-visible,#pad:focus-visible{outline:3px solid #7aa7ff;outline-offset:2px;z-index:1;position:relative}
+.two{display:flex;gap:12px;margin-bottom:14px}
+#words{display:block;width:100%;height:78px;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:0;background:none;color:var(--ink);font:inherit;font-size:18px;resize:vertical}
+#pad{display:block;width:100%;aspect-ratio:3/2;border:1px solid var(--line);touch-action:none;cursor:crosshair;margin-bottom:12px}
+.peek{display:block;max-width:100%;max-height:150px;margin:0 auto 12px}
+#surfaces{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#surfaces span{min-height:84px;align-items:flex-end;padding:0;border:1px solid var(--line);background:center/cover border-box;font-size:14px}
+#surfaces b{font-weight:200;background:#fff;color:var(--ink);width:100%;padding:2px}
+#surfaces input:checked+span{outline:2px solid #222;outline-offset:2px;border-color:#222}
+#surfaces input:checked+span b{background:#222;color:#fff}
+#yours:not([style]){background:linear-gradient(#222,#222) center 28px/21px 1px no-repeat,linear-gradient(#222,#222) center 18px/1px 21px no-repeat}
+#surfaces input:focus-visible+span{outline:3px solid #7aa7ff}
+.r{display:block;font-size:14px;color:var(--mid);letter-spacing:1px;margin-bottom:6px}
+.r input{display:block;width:100%;height:32px;margin:0;accent-color:#222}
+.c{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;color:var(--mid);letter-spacing:1px}
+.c input{width:20px;height:20px;margin:0;accent-color:#222}
+#msg{font-size:14px;color:var(--mid);margin:0;text-align:center}
+#msg:not(:empty){margin:12px 0 0}
+@media(max-height:560px){.look{position:static}}
+@media(min-width:900px){
+  .all{display:grid;grid-template-columns:340px minmax(0,1fr);gap:0 48px;align-items:start}
+  .all{grid-template-rows:auto 1fr}
+  .set{grid-area:1/1/3/2}
+  .look{grid-area:1/2;position:static;margin:0;padding:0}
+  .after{grid-area:2/2}
+  .after .two{max-width:520px}
+  .set h2:first-child{margin-top:0}
+}
+</style>
+</head>
+<body>
+<main>
+  <header><a href="../index.html">keillor witt</a><h1>eyes</h1><p>hide one picture inside another</p></header>
+  <div class="all">
+    <div class="look" id="look">
+      <div class="dots" aria-hidden="true"><i id="d1"></i><i id="d2"></i></div>
+      <canvas id="out" width="1500" height="1000" role="img" aria-label="Magic eye picture"></canvas>
+    </div>
+    <div class="set">
+      <h2>hide</h2>
+      <fieldset id="kind"><legend>What to hide</legend>
+        <label class="pick"><input type="radio" name="kind" value="words" checked><span>words</span></label>
+        <label class="pick"><input type="radio" name="kind" value="draw"><span>drawing</span></label>
+        <label class="pick"><input type="radio" name="kind" value="image"><span>image</span></label>
+      </fieldset>
+      <div data-kind="words"><textarea id="words" aria-label="Words to hide" maxlength="120" spellcheck="false">hello</textarea></div>
+      <div data-kind="draw" hidden>
+        <canvas id="pad" width="900" height="600" role="img" aria-label="Drawing pad"></canvas>
+        <div class="two"><button class="b" id="undo" disabled>undo</button><button class="b" id="clear" disabled>clear</button></div>
+        <label class="r">pen<input type="range" id="pen" min="10" max="90" value="34"></label>
+      </div>
+      <div data-kind="image" hidden>
+        <canvas class="peek" id="peek" role="img" aria-label="The image to hide" hidden></canvas>
+        <input type="file" id="file" accept="image/*"><label class="b" for="file" id="fileb">choose an image</label>
+        <p class="how" style="margin-bottom:12px">a dark drawing on white paper, a logo or a silhouette works best.</p>
+        <label class="r" id="cutr">how much to pick up<input type="range" id="cut" min="5" max="95" value="45"></label>
+      </div>
+      <fieldset id="form"><legend>Its shape</legend>
+        <label class="pick"><input type="radio" name="form" value="round" checked><span>round</span></label>
+        <label class="pick"><input type="radio" name="form" value="flat"><span>flat</span></label>
+        <label class="pick" id="shade" hidden><input type="radio" name="form" value="shade"><span>by shade</span></label>
+      </fieldset>
+      <label class="c" id="fillr" hidden><input type="checkbox" id="fill" checked>raise the inside of closed lines</label>
+
+      <h2>in</h2>
+      <fieldset id="surfaces"><legend>The pattern to hide it in</legend></fieldset>
+      <input type="file" id="photo" accept="image/*" aria-label="Choose your picture">
+      <div id="mine" hidden>
+        <label class="b" for="photo" style="margin-bottom:14px">choose another picture</label>
+        <label class="r">picture size<input type="range" id="zoom" min="1" max="6" step=".1" value="1.6"></label>
+        <label class="r">speckle, for plain areas<input type="range" id="speckle" min="0" max="100" value="40"></label>
+      </div>
+      <button class="b" id="shuffle">shuffle</button>
+
+      <h2>see</h2>
+      <fieldset><legend>How you look at it</legend>
+        <label class="pick"><input type="radio" name="gaze" value="relax" checked><span>look through</span></label>
+        <label class="pick"><input type="radio" name="gaze" value="cross"><span>cross eyes</span></label>
+      </fieldset>
+      <label class="r">depth<input type="range" id="depth" min="6" max="34" value="18"></label>
+      <label class="r">repeats: more is easier on a big screen<input type="range" id="repeats" min="5" max="14" value="8"></label>
+    </div>
+    <div class="after">
+      <p class="how" id="how"></p>
+      <div class="two" style="margin-top:14px"><button class="b on" id="save">save image</button><button class="b" id="tell" aria-pressed="false">show what's hidden</button></div>
+      <p id="msg" role="status"></p>
+    </div>
+  </div>
+</main>
+<script type="module">
+import { heights, render, wallGap } from './stereogram.js';
+import { patterns, pictureTile } from './patterns.js';
+const $ = id => document.getElementById(id), chosen = name => document.querySelector(`[name=${name}]:checked`).value;
+const W = 1500, H = 1000, MW = 750, MH = 500;              // the picture, and the height map behind it
+const canvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const out = $('out').getContext('2d'), pad = $('pad').getContext('2d');
+let image = null, photo = null, seed = Math.random() * 1e9 | 0, strokes = [], map, tile;
+
+// ---- what is hidden ----
+function words() {
+  const c = canvas(MW, MH).getContext('2d', { willReadFrequently: true }), text = $('words').value.trim();
+  if (!text) return new Uint8Array(MW * MH);
+  const font = s => `900 ${s}px "Arial Black", Arial, Helvetica, sans-serif`, bw = MW * 0.8, bh = MH * 0.8;
+  const lay = s => {                                       // lines at this size, or null if they do not fit
+    c.font = font(s); const lines = [];
+    for (const para of text.split('\n')) {
+      let line = '';
+      for (const w of para.split(/\s+/)) {
+        const next = line ? line + ' ' + w : w;
+        if (c.measureText(next).width <= bw) line = next;
+        else if (!line || c.measureText(w).width > bw) return null;
+        else { lines.push(line); line = w; }
+      }
+      lines.push(line);
+    }
+    return lines.length * s * 1.05 <= bh ? lines : null;
+  };
+  let s = 300; while (s > 12 && !lay(s)) s -= 4;
+  const lines = lay(s) || [text]; c.font = font(s); c.textAlign = 'center'; c.textBaseline = 'middle';
+  lines.forEach((l, i) => c.fillText(l, MW / 2, MH / 2 + (i - (lines.length - 1) / 2) * s * 1.05));
+  const d = c.getImageData(0, 0, MW, MH).data;
+  return Uint8Array.from({ length: MW * MH }, (_, i) => d[i * 4 + 3] > 127 ? 1 : 0);
+}
+function ink(g, k) {
+  g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#000';
+  for (const s of strokes) {
+    g.lineWidth = s.pen * k; g.beginPath(); g.moveTo(s.pts[0][0] * k, s.pts[0][1] * k);
+    for (const p of s.pts) g.lineTo(p[0] * k, p[1] * k);
+    g.stroke();
+  }
+}
+function drawing() {
+  const c = canvas(MW, MH).getContext('2d', { willReadFrequently: true });
+  c.translate(MW * 0.08, MH * 0.08); ink(c, MW * 0.84 / 900);
+  const d = c.getImageData(0, 0, MW, MH).data;
+  return Uint8Array.from({ length: MW * MH }, (_, i) => d[i * 4 + 3] > 127 ? 1 : 0);
+}
+// How unlike its own edges each part of an image is, 0 to 1.
+function contrast() {
+  const v = new Float32Array(MW * MH); if (!image) return v;
+  const iw = image.naturalWidth, ih = image.naturalHeight, k = Math.min(MW * 0.84 / iw, MH * 0.84 / ih);
+  const w = Math.max(2, Math.round(iw * k)), h = Math.max(2, Math.round(ih * k)), c = canvas(w, h).getContext('2d', { willReadFrequently: true });
+  c.imageSmoothingQuality = 'high'; c.drawImage(image, 0, 0, w, h);
+  const d = c.getImageData(0, 0, w, h).data, edge = [];
+  for (let x = 0; x < w; x++) edge.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) edge.push(y * w, y * w + w - 1);
+  const mid = ch => edge.map(i => d[i * 4 + ch]).sort((a, b) => a - b)[edge.length >> 1];
+  const clear = mid(3) < 128, bg = [mid(0), mid(1), mid(2)], diff = new Float32Array(w * h);
+  for (let i = 0; i < diff.length; i++) {
+    const a = d[i * 4 + 3] / 255;
+    diff[i] = clear ? a : a * Math.hypot(d[i * 4] - bg[0], d[i * 4 + 1] - bg[1], d[i * 4 + 2] - bg[2]);
+  }
+  const top = Math.max(clear ? 0.5 : 24, diff.slice().sort()[Math.floor(diff.length * 0.998)]);
+  const ox = (MW - w) >> 1, oy = (MH - h) >> 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) v[(y + oy) * MW + x + ox] = Math.min(1, diff[y * w + x] / top);
+  return v;
+}
+function makeMap() {
+  const kind = chosen('kind'), form = chosen('form'); let data;
+  if (kind === 'image' && form === 'shade') data = contrast();
+  else {
+    const cut = 1 - $('cut').value / 100;
+    const mask = kind === 'words' ? words() : kind === 'draw' ? drawing() : Uint8Array.from(contrast(), v => v > cut ? 1 : 0);
+    data = heights(MW, MH, mask, { round: form !== 'flat', fill: kind !== 'words' && $('fill').checked });
+  }
+  return { w: MW, h: MH, data };
+}
+
+// ---- what it is hidden in ----
+function makeTile() {
+  const w = Math.round(W / $('repeats').value), s = chosen('surface');
+  const t = s === 'yours' ? pictureTile(photo, w, H, +$('zoom').value, $('speckle').value / 100, seed) : patterns[s](w, H, seed);
+  return { w: t.width, h: t.height, data: t.data };
+}
+
+// ---- together ----
+let due = 0, rough = false;                                // rough: coarser, to keep up with a moving slider
+function draw(what, fast = false) {                                      // 'map', 'tile' or neither: what has gone stale
+  if (what === 'map') map = null; if (what === 'tile') tile = null;
+  rough = fast;
+  due ||= requestAnimationFrame(() => {
+    due = 0; map ||= makeMap(); tile ||= makeTile();
+    const depth = $('depth').value / 100, cross = chosen('gaze') === 'cross', told = $('tell').getAttribute('aria-pressed') === 'true';
+    const img = out.createImageData(W, H);
+    if (told) for (let y = 0, o = 0; y < H; y++) for (let x = 0; x < W; x++, o += 4) { img.data[o] = img.data[o + 1] = img.data[o + 2] = 30 + 225 * map.data[(y >> 1) * MW + (x >> 1)]; img.data[o + 3] = 255; }
+    else img.data.set(render({ width: W, rows: H, map, tile, depth, cross, over: rough ? 2 : 4 }));
+    out.putImageData(img, 0, 0);
+    const gap = wallGap(tile.w, depth, cross) / W * 50;
+    $('d1').style.left = 50 - gap + '%'; $('d2').style.left = 50 + gap + '%';
+    $('how').textContent = cross
+      ? 'hold a finger halfway to the screen and look at its tip until the two dots above the picture become three. keep that, and look down into the picture.'
+      : 'look through the screen, as if at something far behind it, until the two dots above the picture become three. keep that, and look down into the picture. starting with your nose close and backing away slowly helps.';
+  });
+}
+
+// ---- controls ----
+$('surfaces').append(...[...Object.keys(patterns), 'yours'].map((name, i) => {
+  const l = document.createElement('label'), r = document.createElement('input'), s = document.createElement('span'), b = document.createElement('b');
+  l.className = 'pick'; r.type = 'radio'; r.name = 'surface'; r.value = name; r.checked = !i;
+  b.textContent = name === 'yours' ? 'your picture' : name; s.append(b); l.append(r, s);
+  if (name === 'yours') {
+    s.id = 'yours';
+    l.onclick = e => { if (!photo) { e.preventDefault(); $('photo').click(); } };      // nothing to show until one is chosen
+    r.onkeydown = e => { if (e.key === ' ' && !photo) { e.preventDefault(); $('photo').click(); } };
+  } else {
+    const t = patterns[name](150, 110, 5), c = canvas(150, 110); c.getContext('2d').putImageData(t, 0, 0);
+    s.style.backgroundImage = `url(${c.toDataURL()})`;
+  }
+  return l;
+}));
+function sync() {
+  if (chosen('surface') === 'yours' && !photo) document.querySelector('[name=surface]').checked = true;
+  const kind = chosen('kind');
+  for (const e of document.querySelectorAll('[data-kind]')) e.hidden = e.dataset.kind !== kind;
+  $('shade').hidden = kind !== 'image'; $('fillr').hidden = kind === 'words' || chosen('form') === 'shade';
+  if (kind !== 'image' && chosen('form') === 'shade') { document.querySelector('[name=form][value=round]').checked = true; $('fillr').hidden = kind === 'words'; }
+  $('cutr').hidden = chosen('form') === 'shade';
+  $('mine').hidden = chosen('surface') !== 'yours'; $('shuffle').hidden = chosen('surface') === 'yours';
+}
+const on = (sel, what, ev = 'input') => document.querySelectorAll(sel).forEach(e => {
+  const range = e.type === 'range';
+  e.addEventListener(ev, () => { sync(); draw(what, range); });
+  if (range) e.addEventListener('change', () => draw());
+});
+on('[name=kind],[name=form],#words,#cut,#fill', 'map');
+on('[name=surface]', 'tile', 'change'); on('#zoom,#speckle,#repeats', 'tile'); on('[name=gaze],#depth');
+$('shuffle').onclick = () => { seed = Math.random() * 1e9 | 0; draw('tile'); };
+$('tell').onclick = () => {
+  const yes = $('tell').getAttribute('aria-pressed') !== 'true';
+  $('tell').setAttribute('aria-pressed', yes); $('tell').textContent = yes ? 'hide it again' : "show what's hidden"; draw();
+};
+
+// ---- drawing pad ----
+function paint() {
+  pad.clearRect(0, 0, 900, 600);
+  if (strokes.length) ink(pad, 1);
+  else { pad.fillStyle = '#0009'; pad.font = '200 40px Arial,Helvetica,sans-serif'; pad.textAlign = 'center'; pad.fillText('draw here', 450, 312); }
+  $('undo').disabled = $('clear').disabled = !strokes.length;
+}
+let live = null;
+const spot = e => { const b = $('pad').getBoundingClientRect(); return [(e.clientX - b.left) / b.width * 900, (e.clientY - b.top) / b.height * 600]; };
+$('pad').onpointerdown = e => {
+  if (live !== null || e.button) return;
+  live = e.pointerId; $('pad').setPointerCapture(live); strokes.push({ pen: +$('pen').value, pts: [spot(e)] }); paint();
+};
+$('pad').onpointermove = e => {
+  if (e.pointerId !== live) return;
+  const more = e.getCoalescedEvents?.() || []; strokes.at(-1).pts.push(...(more.length ? more : [e]).map(spot)); paint();
+};
+$('pad').onpointerup = $('pad').onpointercancel = e => { if (e.pointerId === live) { live = null; draw('map'); } };
+$('undo').onclick = () => { strokes.pop(); paint(); draw('map'); };
+$('clear').onclick = () => { strokes = []; paint(); draw('map'); };
+
+// ---- files ----
+async function load(input) {
+  const f = input.files[0]; if (!f) return null;
+  input.value = ''; $('msg').textContent = '';
+  const url = URL.createObjectURL(f), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    if (!img.naturalWidth) throw new Error('no size');
+    return img;
+  } catch { $('msg').textContent = 'that file did not open as an image. try a jpg or png.'; URL.revokeObjectURL(url); return null; }
+}
+$('file').onchange = async () => {
+  const img = await load($('file')); if (!img) return;
+  image = img; $('fileb').textContent = 'choose another image';
+  const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight)), p = $('peek');
+  p.width = Math.max(1, img.naturalWidth * k); p.height = Math.max(1, img.naturalHeight * k); p.getContext('2d').drawImage(img, 0, 0, p.width, p.height); p.hidden = false;
+  draw('map');
+};
+$('photo').onchange = async () => {
+  const img = await load($('photo')); if (!img) return;
+  photo = img; $('yours').style.backgroundImage = `url(${img.src})`;
+  document.querySelector('[name=surface][value=yours]').checked = true; sync(); draw('tile');
+};
+$('save').onclick = () => $('out').toBlob(async b => {
+  const f = new File([b], 'eyes.png', { type: 'image/png' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [f] })) {          // a phone's share sheet can put it in photos
+    try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+});
+
+sync(); paint(); draw();                                   // sync first: a reload can restore old choices
+</script>
+</body>
+</html>
