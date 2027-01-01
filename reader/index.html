@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="apple-mobile-web-app-title" content="pdf to book">
-<title>pdf to book</title>
+<meta name="apple-mobile-web-app-title" content="reader">
+<title>reader</title>
 <link rel="icon" href="../favicon.png">
 <link rel="apple-touch-icon" href="../k_favicon.png">
 <style>
@@ -25,6 +25,11 @@ input[type=file]:focus-visible+.b,.b:focus-visible{outline:3px solid #7aa7ff;out
 .two{display:flex;gap:12px}
 label.f{display:block;font-size:13px;color:var(--mid);letter-spacing:1px;margin-bottom:14px}
 label.f input{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;padding:6px 0;background:none}
+h2.t{font-size:18px;font-weight:200;letter-spacing:2px;text-align:center;margin:6vh 0 2vh}
+textarea{display:block;width:100%;min-height:84px;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:0;background:none;color:var(--ink);font:inherit;font-size:16px;resize:vertical}
+a.b{text-decoration:none}
+details{font-size:14px;color:var(--mid)}
+summary{min-height:44px;line-height:44px;text-align:center;letter-spacing:1px;cursor:pointer}
 #msg{min-height:1.6em;text-align:center;font-size:14px;color:var(--mid)}
 progress{width:100%;height:4px}
 #view{border-top:1px solid var(--line);margin-top:3vh;padding-top:2vh;font:400 18px/1.55 Georgia,serif;overflow-wrap:break-word}
@@ -37,7 +42,16 @@ progress{width:100%;height:4px}
 </head>
 <body>
 <main>
-  <header><a href="../index.html">keillor witt</a><h1 class="t">pdf to book</h1><p>stays on your phone, nothing is uploaded</p></header>
+  <header><a href="../index.html">keillor witt</a><h1 class="t">reader</h1><p>stays on your phone, nothing is uploaded</p></header>
+  <h2 class="t">links to obsidian</h2>
+  <textarea id="links" aria-label="Links" placeholder="paste one link, or several" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+  <div id="found"></div>
+  <a class="b on" id="add" hidden>add to reading list</a>
+  <details><summary>where it goes</summary>
+    <label class="f">note, with its folder if it has one<input id="note" placeholder="Reading List" autocomplete="off"></label>
+    <label class="f">vault, or blank for the one last open<input id="vault" autocomplete="off"></label>
+  </details>
+  <h2 class="t">pdf to book</h2>
   <input type="file" id="file" accept="application/pdf,.pdf"><label class="b on" id="pick" for="file">choose a pdf</label>
   <progress id="bar" max="1" value="0" aria-label="Converting" hidden></progress>
   <p id="msg" role="status"></p>
@@ -51,10 +65,36 @@ progress{width:100%;height:4px}
 </main>
 <script type="module">
 import * as pdfjs from './vendor/pdf.min.mjs';
+import { findLinks, site, obsidianUrl } from './links.js';
 import { extract, toEpub, toMarkdown, toHtml } from './convert.js';
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
 let doc, urls = [];
+
+let links = [];
+function aim() {
+  const d = new Date(), day = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  $('add').hidden = !links.length;
+  $('add').textContent = links.length > 1 ? `add ${links.length} to reading list` : 'add to reading list';
+  if (links.length) $('add').href = obsidianUrl(links, { note: $('note').value, vault: $('vault').value, day });
+}
+$('links').oninput = () => {
+  const old = new Map(links.map(l => [l.url, l]));
+  links = findLinks($('links').value).map(l => old.get(l.url) || l);      // keep titles already edited
+  $('found').replaceChildren(...links.map(l => {
+    const label = document.createElement('label'), input = document.createElement('input');
+    label.className = 'f'; label.textContent = 'title · ' + site(l.url);
+    input.value = l.title; input.autocomplete = 'off';
+    input.oninput = () => { l.title = input.value; aim(); };
+    label.append(input); return label;
+  }));
+  aim();
+};
+for (const k of ['note', 'vault']) {
+  try { $(k).value = localStorage.getItem('reader-' + k) || ''; } catch { /* storage is off */ }
+  $(k).oninput = () => { try { localStorage.setItem('reader-' + k, $(k).value); } catch { /* storage is off */ } aim(); };
+}
+if ($('links').value) $('links').oninput();                               // text the browser restored
 
 $('file').onchange = async () => {
   const f = $('file').files[0]; if (!f) return;
